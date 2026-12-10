@@ -565,7 +565,7 @@
   let order = ['meet', 'notes'];            // back → front
   let menuState = 'idle', scanTimer = null, tried = false, joinedAt = null;   // joinedAt: the active Menti
   let autoScan = true, onTop = false, menuScanTimer = null;
-  const MENTI_TITLE = 'Weekly all-hands', VERSION = '1.0.4';
+  const MENTI_TITLE = 'Weekly all-hands', VERSION = '1.0.5';
 
   /* ----- Clock ----- */
   function tick() {
@@ -630,6 +630,12 @@
     // (not on the after-download screen, where the windows are hidden)
     return !document.body.classList.contains('downloaded') && order.filter((n) => n !== 'menti').pop() === 'meet';
   }
+  // The Menti you just left stays in the menu for 15 minutes (only while there's nothing else to join).
+  let closedAt = null;
+  function closedAgo() {
+    const m = Math.floor((Date.now() - closedAt) / 60000);
+    return m < 1 ? 'Closed just now' : 'Closed ' + (m === 1 ? '1 minute' : m + ' minutes') + ' ago';
+  }
   const fmtTime = (d) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   function showMenti() {
     // Opens the active Menti's window (also from "minimized")
@@ -645,9 +651,9 @@
     order = order.filter((n) => n !== 'menti');
     focusWindow(order[order.length - 1]);
   }
-  function join() { joinedAt = new Date(); setMenu('idle'); wins.menti.classList.remove('loaded'); showMenti(); }
+  function join() { joinedAt = new Date(); closedAt = null; setMenu('idle'); wins.menti.classList.remove('loaded'); showMenti(); }
   // The red button leaves: the window and the Active Menti go away.
-  function leave() { joinedAt = null; hideMenti(); }
+  function leave() { joinedAt = null; closedAt = new Date(); hideMenti(); }
   function scanWhileMenuIsOpen() {
     // Like the app: while the menu is open the screen is scanned about once a second, whatever
     // is in front, and a Menti you're not in is offered in the menu right away.
@@ -692,6 +698,10 @@
       items.push(item('Active Menti', { header: true }),
         item(MENTI_TITLE, { sub: 'Joined at ' + fmtTime(joinedAt), thumb: true, run: showMenti }),
         item('Leave', { run: leave }), sep());
+    }
+    if (!joinedAt && menuState !== 'join' && closedAt && Date.now() - closedAt < 15 * 60000) {
+      items.push(item('Rejoin Menti', { header: true }),
+        item(MENTI_TITLE, { sub: closedAgo(), thumb: true, run: join }), sep());
     }
     items.push(item('Show always on top', { check: onTop, run: () => setOnTop(!onTop) }),
       item('Look for Mentis in Google Meet', { check: autoScan, run: () => setAutoScan(!autoScan) }));
